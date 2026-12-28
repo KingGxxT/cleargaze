@@ -14,6 +14,7 @@
     QtWidgets / QtSvg 及其所需的平台插件 qwindows，单文件 exe 体积可缩小一半以上。
 """
 
+import fnmatch
 import os
 
 ROOT = os.path.abspath(SPECPATH)
@@ -41,6 +42,25 @@ DROP_BINARIES = {
     "qtuiotouchplugin.dll",
 }
 
+# 通配剔除：CI 用的较新 Python 3.12 构建会顺带带上 UCRT 转发 DLL（api-ms-win-*）、
+# ucrtbase.dll 与 libcrypto-3/libssl-3（Windows 10/11 自带 UCRT；程序不联网、不用 ssl）。
+# 本地 3.12.6 构建本来就不含这些，加通配后两处产物一致。
+DROP_PATTERNS = (
+    "api-ms-win-*",
+    "ucrtbase.dll",
+    "libcrypto-3*.dll",
+    "libssl-3*.dll",
+)
+
+
+def _dropped(path: str) -> bool:
+    name = os.path.basename(path)
+    if name in DROP_BINARIES:
+        return True
+    low = name.lower()
+    return any(fnmatch.fnmatch(low, pattern) for pattern in DROP_PATTERNS)
+
+
 a = Analysis(
     [os.path.join(ROOT, "main.py")],
     pathex=[ROOT],
@@ -54,7 +74,7 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
-a.binaries = [b for b in a.binaries if os.path.basename(b[0]) not in DROP_BINARIES]
+a.binaries = [b for b in a.binaries if not _dropped(b[0])]
 
 pyz = PYZ(a.pure)
 
