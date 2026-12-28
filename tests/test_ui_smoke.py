@@ -211,6 +211,28 @@ class UiSmokeTest(unittest.TestCase):
         self.assertFalse(win._maxed)
         self.assertEqual(win.geometry(), before)
 
+    # ---- 内存：按需建页 + 工作集修剪 ----
+    def test_pages_built_lazily_and_trim(self):
+        from app.win_system import trim_working_set
+
+        win = self.win
+        self.assertEqual(len(win.pages), 1)       # 启动只实例化「总览」
+        self.assertEqual(win.stack.count(), 1)
+        self.assertIn("dashboard", win.pages)
+        page = win.pages["plan"]                   # 首次访问才创建
+        self.assertEqual(type(page).__name__, "PlanPage")
+        self.assertEqual(len(win.pages), 2)
+        self.assertEqual(win.stack.count(), 2)
+        win._show_page("learn")
+        self.assertIs(win.stack.currentWidget(), win.pages["learn"])
+        self.assertEqual(len(win.pages), 3)
+        self.assertIs(win.filter_page, win.pages["filter"])
+        self.assertEqual(len(win.pages), 4)
+        win._show_page("stats")
+        self.assertEqual(len(win.pages), 5)
+        # 工作集修剪：Windows 返回 True，其它平台 False；任何平台都不应抛异常
+        self.assertIsInstance(trim_working_set(), bool)
+
 
 if __name__ == "__main__":
     unittest.main()
