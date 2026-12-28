@@ -72,6 +72,35 @@ python main.py
 
 **首次使用建议**：默认已启用三档提醒、蓝光关闭。到「护眼模式」把滑块拖到 20–35% 感受一下；到「休息计划」选一个最接近你工作节奏的预设；保持窗口开着（或关闭到托盘）即可。
 
+### 单文件 exe（免装 Python）
+
+`dist/ClearGaze.exe` 由 PyInstaller 按 `ClearGaze.spec` 打出：**单文件 23.4 MB**，双击即可运行，不需要安装 Python 或 PySide6；数据仍写到 `%APPDATA%\ClearGaze\`，与源码运行完全一致。
+
+```bat
+python -m pip install pyinstaller
+python tools/make_ico.py
+python -m PyInstaller --noconfirm --distpath dist ClearGaze.spec
+```
+
+`ClearGaze.spec` 的 `DROP_BINARIES` 剔除了程序用不到的 Qt 组件：软件 OpenGL（`opengl32sw.dll`，20.6 MB）、Qt6Quick/Qml/QmlModels、Qt6Pdf、Qt6OpenGL、Qt6Network 与 OpenSSL、Qt6VirtualKeyboard，以及 JPEG/WebP/TIFF/SVG 等图片插件。首版 44.3 MB，精简后 23.4 MB；`assets/cleargaze.ico` 由 `tools/make_ico.py` 用同一套矢量图标离屏渲染生成。
+
+---
+
+## 内存与性能
+
+在 Windows 11 上对 `dist/ClearGaze.exe --demo` 的实测（任务管理器「内存」列是专用工作集；脚本读 `Win32_PerfFormattedData_PerfProc_Process`，把引导进程与主进程合计）：
+
+| 指标 | 优化前 | 优化后 |
+|---|---|---|
+| 任务管理器「内存」（专用工作集，合计） | 77–78 MB | **14–17 MB**（启动后 12–150 秒） |
+| 工作集 Working Set（合计） | 163–165 MB | 29–40 MB |
+| 提交内存 Private Bytes（合计） | 82–83 MB | 75–76 MB |
+| exe 体积 | 44.3 MB | 23.4 MB |
+
+- **按需建页**：启动时只实例化「总览」，其余 4 页首次进入时才创建（`_PageMap`），启动时提交内存少约 7–8 MB；源码运行时实测五页都访问过后约 87 MB，属于 Qt 控件首次构建的一次性成本。
+- **工作集修剪**：首屏绘制完成 2.5 秒后调用一次 Win32 `EmptyWorkingSet`，之后每 5 分钟一次、关闭到托盘 0.4 秒后一次。它只归还物理驻留页、降低任务管理器读数，不改变提交内存；页面在再次访问时由系统按需换回，不影响功能与计时。
+- **基线**：同一个 Python 里，空的 PySide6 窗口本身就要约 26 MB 提交内存 / 53 MB 工作集；75 MB 提交内存的其余部分主要是自绘界面的字体、样式与位图缓存。这也是不再继续压工作集以外的「真实内存」的原因。
+
 ---
 
 ## 多分辨率适配
@@ -89,7 +118,7 @@ python main.py
 ## 验证与测试
 
 ```bat
-REM 1) 自动化测试：27 个逻辑单元 + 7 个界面冒烟（真实 Windows 窗口，约 10 秒）
+REM 1) 自动化测试：27 个逻辑单元 + 8 个界面冒烟（真实 Windows 窗口，约 11 秒）
 python -m unittest discover -s tests
 
 REM 2) 截图 + 多分辨率布局断言（生成 screenshots/01–09、size-*.png、layout_checks.json）
@@ -99,7 +128,7 @@ REM 3) 颜色对比度校验（51 项 WCAG 2.x，结果写入 screenshots/contra
 python tools/contrast_check.py
 ```
 
-已验证（v1.0 交付时）：34/34 测试通过；布局断言 30/30 通过；对比度 51/51 通过；截图见 `screenshots/`。
+已验证（v1.0 交付时）：35/35 测试通过；布局断言 30/30 通过；对比度 51/51 通过；截图见 `screenshots/`。
 
 ---
 
@@ -119,25 +148,28 @@ cleargaze/
 ├─ main.py                  入口（--demo / --data-dir）
 ├─ 启动清眸.bat             双击启动（优先 pythonw）
 ├─ requirements.txt         PySide6>=6.6,<7
+├─ ClearGaze.spec           PyInstaller 单文件打包配置（剔除未用到的 Qt 组件）
 ├─ app/
 │  ├─ config.py             设计 token、默认值、范围、格式化
 │  ├─ engine.py             纯逻辑：调度器、蓝光映射、统计（无 Qt 依赖）
 │  ├─ store.py              settings/stats 读写、原子写入、损坏恢复
 │  ├─ theme.py              全局 QSS 与字体
 │  ├─ icons.py              32 个内联 SVG 图标
-│  ├─ widgets.py            自绘组件（滑块、开关、圆环、图表、时间轴…）
-│  ├─ pages.py              总览 / 护眼模式 / 休息计划 / 数据 / 科普
-│  ├─ overlay.py            防蓝光遮罩、全屏休息引导、多屏管理
+│  ├─ widgets.py            自绘基础组件（开关、滑块、圆环、导航…）；widgets_extra.py 为按钮工厂、Banner、StatCard、图表等
+│  ├─ pages.py              五个页面的聚合导出（实现拆分在 page_base / page_dashboard / page_filter / page_plan / page_stats / page_learn）
+│  ├─ overlay.py            防蓝光遮罩与多屏管理；guide_window.py / guide_manager.py 为全屏休息引导
 │  ├─ dialogs.py            设置对话框
 │  ├─ sound.py              本地合成提示音
-│  └─ main_window.py        组装、托盘、快捷键、空闲检测、1 Hz 主循环
+│  └─ main_window.py        组装、托盘、快捷键与 1 Hz 主循环（window_runtime / window_view 为拆分的 Mixin，win_system 为系统辅助）
 ├─ assets/chime.wav         首次启动自动生成（若缺失）
+├─ assets/cleargaze.ico     应用图标（tools/make_ico.py 生成）
 ├─ tests/
 │  ├─ test_core.py          27 个逻辑/存储/格式化测试
-│  └─ test_ui_smoke.py      7 个界面冒烟测试
+│  └─ test_ui_smoke.py      8 个界面冒烟测试
 ├─ tools/
 │  ├─ capture.py            截图 + 多分辨率布局断言
-│  └─ contrast_check.py     对比度校验
+│  ├─ contrast_check.py     对比度校验
+│  └─ make_ico.py           由矢量图标生成 assets/cleargaze.ico
 ├─ screenshots/             页面、引导、设置与多分辨率截图 + 两份校验 JSON
 └─ docs/
    ├─ 电脑护眼-循证调研报告-v1.0.md       权威要求与证据（含 S1–S22 来源）
@@ -156,7 +188,7 @@ cleargaze/
 - 多屏：每块屏幕独立建遮罩与引导，同 DPI 多屏可用；**混合 DPI 多屏未实机验证**。
 - 无边框窗口不支持拖边缩放：尺寸由初始自适应与「最大化/还原」（上限 1800×1140）决定。
 - 不检测前台全屏应用（游戏/放映）；需要时手动「暂停 30 分钟」。
-- 无安装包与代码签名（直接由 Python 运行）；开机自启引用当前 Python 路径，换环境后需在设置里重新打开。
+- 单文件 exe 未签名，Windows SmartScreen 可能提示「未知发布者」；没有安装包（绿色单文件）。用源码运行时，开机自启引用当前 Python 路径，换环境后需在设置里重新打开。
 - 防蓝光是暖色叠加的视觉近似（透明度 0–40%），不等同于分光光度计测量的光谱变化，也不构成任何疗效承诺。
 - 仅简体中文；无深色主题；屏幕阅读器只到 `accessibleName` 层面，图表未提供数据表。
 
