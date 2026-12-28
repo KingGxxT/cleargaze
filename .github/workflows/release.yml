@@ -18,15 +18,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.12.6 (same patch as the local build)
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.12.6"
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pyinstaller pillow
+          python -m pip install -r requirements.txt pyinstaller==6.22.3 pillow==12.3.0
+          python -m pip list
 
       - name: Generate icon
         run: python tools/make_ico.py
@@ -45,9 +46,11 @@ jobs:
           $procs | Select-Object Id, MainWindowTitle, @{n='WS_MB';e={[math]::Round($_.WorkingSet64/1MB,1)}} | Format-Table | Out-String | Write-Host
           Get-Process -Name ClearGaze -ErrorAction SilentlyContinue | Stop-Process -Force
 
-      - name: Create GitHub Release v1.0.0 with exe asset
+      - name: Upload exe asset to GitHub Release v1.0.0
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.0" "dist\ClearGaze.exe" --target main --title "清眸 ClearGaze v1.0.0" --notes-file ".github/release-notes-v1.0.0.md"
+          gh release upload "v1.0.0" "dist\ClearGaze.exe" --clobber
+          gh release edit "v1.0.0" --title "清眸 ClearGaze v1.0.0" --notes-file ".github/release-notes-v1.0.0.md"
+          gh release view "v1.0.0" --json tagName,assets
