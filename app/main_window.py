@@ -73,6 +73,19 @@ _NAV_ITEMS = [
 _PAGE_KEYS = [item[0] for item in _NAV_ITEMS]
 
 
+class _PageMap(dict):
+    """按需建页的页表：首次以 pages[key] 访问时才实例化该页并接入主窗口。"""
+
+    def __init__(self, factory):
+        super().__init__()
+        self._factory = factory
+
+    def __missing__(self, key: str):
+        page = self._factory(key)
+        self[key] = page
+        return page
+
+
 class MainWindow(WindowRuntimeMixin, WindowViewMixin, QWidget):
     def __init__(self, store: Store, demo: bool = False):
         super().__init__()
@@ -135,6 +148,8 @@ class MainWindow(WindowRuntimeMixin, WindowViewMixin, QWidget):
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
+        # 首屏绘制完成后归还一次工作集页（只降低物理驻留，提交内存不变）
+        QTimer.singleShot(2500, self._trim_memory)
 
     # ------------------------------------------------------------------
     # 窗口与布局
@@ -256,29 +271,19 @@ class MainWindow(WindowRuntimeMixin, WindowViewMixin, QWidget):
         main_lay.addWidget(banner_wrap)
 
         self.stack = QStackedWidget()
+        # 首屏只实例化「总览」；其余页面在首次访问时由 _build_page 按需创建
         self.dashboard = DashboardPage()
-        self.filter_page = FilterPage()
-        self.plan_page = PlanPage()
-        self.stats_page = StatsPage()
-        self.learn_page = LearnPage()
-        self.pages = {
-            "dashboard": self.dashboard,
-            "filter": self.filter_page,
-            "plan": self.plan_page,
-            "stats": self.stats_page,
-            "learn": self.learn_page,
-        }
-        for page in self.pages.values():
-            self.stack.addWidget(page)
+        self.pages = _PageMap(self._build_page)
+        self.pages["dashboard"] = self.dashboard
+        self._connect_dashboard(self.dashboard)
+        self.stack.addWidget(self.dashboard)
         main_lay.addWidget(self.stack, 1)
 
         shell_lay.addWidget(self.sidebar)
         shell_lay.addWidget(main_area, 1)
         self.toast = Toast(self.shell)
-        self._connect_pages()
 
-    def _connect_pages(self) -> None:
-        d = self.dashboard
+    def _connect_dashboard(self, d) -> None:
         d.pause_clicked.connect(self._on_pause_clicked)
         d.eye_clicked.connect(self._on_eye_now)
         d.filter_toggled.connect(self._on_blue_toggled)
@@ -286,22 +291,55 @@ class MainWindow(WindowRuntimeMixin, WindowViewMixin, QWidget):
         d.filter_preset.connect(self._on_blue_preset)
         d.goto_page.connect(self._show_page)
 
-        f = self.filter_page
-        f.toggled.connect(self._on_blue_toggled)
-        f.percent_changed.connect(self._on_blue_percent)
-        f.preset_picked.connect(self._on_blue_preset)
-        f.auto_toggled.connect(self._on_auto_toggled)
-        f.goto_learn.connect(lambda: self._show_page("learn"))
+    def _build_page(self, key: str) -> QWidget:
+        """按需创建页面：信号接线、初始状态都在这里一次完成。"""
+        if key == "filter":
+            page = FilterPage()
+            page.toggled.connect(self._on_blue_toggled)
+            page.percent_changed.connect(self._on_blue_percent)
+            page.preset_picked.connect(self._on_blue_preset)
+            page.auto_toggled.connect(self._on_auto_toggled)
+            page.goto_learn.connect(lambda: self._show_page("learn"))
+            page.set_state(
+                bool(self.settings["blue_enabled"]), int(self.settings["blue_percent"]),
+                bool(self.settings["auto_schedule"]), self.settings["schedule"],
+            )
+        elif key == "plan":
+            page = PlanPage()
+            page.plan_enabled_changed.connect(self._on_plan_enabled)
+            page.plan_interval_changed.connect(self._on_plan_interval)
+            page.plan_duration_changed.connect(self._on_plan_duration)
+            page.preset_picked.connect(self._on_plan_preset)
+            page.preview_requested.connect(self._on_preview_requested)
+            page.set_state(self.settings["plan"])
+        elif key == "stats":
+            page = StatsPage()
+            page.eye_clicked.connect(self._on_eye_now)
+            page.set_data(self.store.today(), self.store.stats["days"], self.settings["plan"])
+        elif key == "learn":
+            page = LearnPage()
+            page.eye_clicked.connect(self._on_eye_now)
+        else:
+            raise KeyError(key)
+        self.stack.addWidget(page)
+        return page
 
-        p = self.plan_page
-        p.plan_enabled_changed.connect(self._on_plan_enabled)
-        p.plan_interval_changed.connect(self._on_plan_interval)
-        p.plan_duration_changed.connect(self._on_plan_duration)
-        p.preset_picked.connect(self._on_plan_preset)
-        p.preview_requested.connect(self._on_preview_requested)
+    # 页面属性：访问即确保该页已创建（页面切换、测试与外部调用都用这套入口）
+    @property
+    def filter_page(self):
+        return self.pages["filter"]
 
-        self.stats_page.eye_clicked.connect(self._on_eye_now)
-        self.learn_page.eye_clicked.connect(self._on_eye_now)
+    @property
+    def plan_page(self):
+        return self.pages["plan"]
+
+    @property
+    def stats_page(self):
+        return self.pages["stats"]
+
+    @property
+    def learn_page(self):
+        return self.pages["learn"]
 
     def _init_overlays(self) -> None:
         self.blue = BlueLightManager(self.settings, self)
@@ -350,9 +388,10 @@ class MainWindow(WindowRuntimeMixin, WindowViewMixin, QWidget):
     # 页面导航与窗口拖动
     # ------------------------------------------------------------------
     def _show_page(self, key: str) -> None:
-        if key not in self.pages:
+        if key not in _PAGE_KEYS:
             return
-        self.stack.setCurrentWidget(self.pages[key])
+        page = self.pages[key]
+        self.stack.setCurrentWidget(page)
         idx = _PAGE_KEYS.index(key)
         button = self.nav_group.button(idx)
         if button is not None:
@@ -360,7 +399,7 @@ class MainWindow(WindowRuntimeMixin, WindowViewMixin, QWidget):
             # 让键盘焦点跟随当前页面，避免焦点环停留在旧导航项上
             if self.isActiveWindow():
                 button.setFocus(Qt.FocusReason.OtherFocusReason)
-        self.pages[key].scroll.verticalScrollBar().setValue(0)
+        page.scroll.verticalScrollBar().setValue(0)
         if key == "stats":
             self._refresh_stats_page()
 
