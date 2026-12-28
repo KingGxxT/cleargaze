@@ -59,7 +59,7 @@ from .widgets import (
     make_label,
 )
 
-from .win_system import get_idle_seconds, set_startup  # noqa: F401
+from .win_system import get_idle_seconds, set_startup, trim_working_set  # noqa: F401
 
 
 class WindowViewMixin:
@@ -196,15 +196,30 @@ class WindowViewMixin:
         self.dashboard.update_filter(bool(self.settings["blue_enabled"]),
                                      int(self.settings["blue_percent"]))
         self.dashboard.update_stats(self.store.today())
-        self.filter_page.set_state(
-            bool(self.settings["blue_enabled"]), int(self.settings["blue_percent"]),
-            bool(self.settings["auto_schedule"]), self.settings["schedule"],
-        )
-        self.plan_page.set_state(self.settings["plan"])
+        # 未访问过的页面尚未创建，只在已存在时同步状态
+        filter_page = self.pages.get("filter")
+        if filter_page is not None:
+            filter_page.set_state(
+                bool(self.settings["blue_enabled"]), int(self.settings["blue_percent"]),
+                bool(self.settings["auto_schedule"]), self.settings["schedule"],
+            )
+        plan_page = self.pages.get("plan")
+        if plan_page is not None:
+            plan_page.set_state(self.settings["plan"])
         self._refresh_rhythm(now)
-        if self.stack.currentWidget() is self.stats_page:
+        if self.stack.currentWidget() is self.pages.get("stats"):
             self._refresh_stats_page()
         self._sync_tray_menu()
+
+    def _trim_memory(self) -> None:
+        """把工作集页交还系统（隐藏到托盘 / 启动绘制完成后调用）。"""
+        try:
+            import gc
+
+            gc.collect()
+            trim_working_set()
+        except Exception:
+            pass
 
     def _sync_tray_menu(self) -> None:
         if self.tray is None:
@@ -323,4 +338,5 @@ class WindowViewMixin:
         else:
             event.ignore()
             self.hide()
+            QTimer.singleShot(400, self._trim_memory)
             self._tray_hint()
