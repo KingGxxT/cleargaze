@@ -1,0 +1,250 @@
+{
+  "default_size": [
+    1480,
+    920
+  ],
+  "sizes": {
+    "1280x720-1080p150": {
+      "dashboard": {
+        "window": [
+          1248,
+          656
+        ],
+        "page_width": 990,
+        "content_width": 980,
+        "violations": []
+      },
+      "filter": {
+        "window": [
+          1248,
+          656
+        ],
+        "page_width": 990,
+        "content_width": 980,
+        "violations": []
+      },
+      "plan": {
+        "window": [
+          1248,
+          656
+        ],
+        "page_width": 990,
+        "content_width": 980,
+        "violations": []
+      },
+      "stats": {
+        "window": [
+          1248,
+          656
+        ],
+        "page_width": 990,
+        "content_width": 980,
+        "violations": []
+      },
+      "learn": {
+        "window": [
+          1248,
+          656
+        ],
+        "page_width": 990,
+        "content_width": 980,
+        "violations": []
+      }
+    },
+    "1536x864-1080p125": {
+      "dashboard": {
+        "window": [
+          1504,
+          808
+        ],
+        "page_width": 1246,
+        "content_width": 1236,
+        "violations": []
+      },
+      "filter": {
+        "window": [
+          1504,
+          808
+        ],
+        "page_width": 1246,
+        "content_width": 1236,
+        "violations": []
+      },
+      "plan": {
+        "window": [
+          1504,
+          808
+        ],
+        "page_width": 1246,
+        "content_width": 1246,
+        "violations": []
+      },
+      "stats": {
+        "window": [
+          1504,
+          808
+        ],
+        "page_width": 1246,
+        "content_width": 1236,
+        "violations": []
+      },
+      "learn": {
+        "window": [
+          1504,
+          808
+        ],
+        "page_width": 1246,
+        "content_width": 1236,
+        "violations": []
+      }
+    },
+    "1920x1080-1080p100": {
+      "dashboard": {
+        "window": [
+          1800,
+          1016
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "filter": {
+        "window": [
+          1800,
+          1016
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "plan": {
+        "window": [
+          1800,
+          1016
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "stats": {
+        "window": [
+          1800,
+          1016
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "learn": {
+        "window": [
+          1800,
+          1016
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      }
+    },
+    "2560x1440-2k100-wide": {
+      "dashboard": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "filter": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "plan": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "stats": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "learn": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      }
+    },
+    "3840x2160-4k100": {
+      "dashboard": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "filter": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "plan": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "stats": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      },
+      "learn": {
+        "window": [
+          1800,
+          1140
+        ],
+        "page_width": 1542,
+        "content_width": 1520,
+        "violations": []
+      }
+    }
+  },
+  "pages": {
+    "dashboard": [],
+    "filter": [],
+    "plan": [],
+    "stats": [],
+    "learn": []
+  }
+}
