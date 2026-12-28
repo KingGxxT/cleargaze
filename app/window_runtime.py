@@ -77,8 +77,10 @@ class WindowRuntimeMixin:
         if error:
             self.banner.show_message(f"全屏遮罩创建失败：{error}", "error")
         self.dashboard.update_filter(enabled, percent)
-        self.filter_page.set_state(enabled, percent, bool(self.settings["auto_schedule"]),
-                                   self.settings["schedule"])
+        filter_page = self.pages.get("filter")
+        if filter_page is not None:
+            filter_page.set_state(enabled, percent, bool(self.settings["auto_schedule"]),
+                                  self.settings["schedule"])
         self._sync_tray_menu()
         if save:
             self._save_settings()
@@ -294,8 +296,11 @@ class WindowRuntimeMixin:
                 self._start_break(due[0], preview=False)
 
         self._refresh_live_clock(now)
-        if self._tick_count % 15 == 0 and self.stack.currentWidget() is self.stats_page:
+        if self._tick_count % 15 == 0 and self.stack.currentWidget() is self.pages.get("stats"):
             self._refresh_stats_page()
+        if self._tick_count % 300 == 0:
+            # 每 5 分钟归还一次工作集页，常驻内存保持低位（页面按需换回，不丢数据）
+            self._trim_memory()
 
         if now - self._last_stats_save >= 20:
             try:
